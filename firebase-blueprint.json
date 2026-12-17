@@ -1,0 +1,262 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account, subscription tier, quota, and usage counters.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "planTier": {
+          "type": "string",
+          "enum": ["free", "single_pass", "student_pro"]
+        },
+        "creditsRemaining": {
+          "type": "number"
+        },
+        "tokensUsed": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "lastOrderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "planTier", "creditsRemaining", "tokensUsed", "status", "createdAt", "updatedAt"]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted role lookup document granting admin privileges.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedAt"]
+    },
+    "AcademicDocument": {
+      "title": "AcademicDocument",
+      "description": "Academic assignment or lab report workspace document with cover metadata, structured sections, and citations.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["assignment", "lab_report"]
+        },
+        "coverTheme": {
+          "type": "string",
+          "enum": ["tech_cs", "natural_sciences", "business_corp", "classic_academic"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["in_progress", "completed"]
+        },
+        "unlockedExport": {
+          "type": "boolean"
+        },
+        "fontFamily": {
+          "type": "string",
+          "enum": ["serif", "sans", "mono"]
+        },
+        "citationStyle": {
+          "type": "string",
+          "enum": ["IEEE", "APA", "MLA"]
+        },
+        "burstinessLevel": {
+          "type": "number"
+        },
+        "metadata": {
+          "type": "object"
+        },
+        "sections": {
+          "type": "array"
+        },
+        "references": {
+          "type": "array"
+        },
+        "wordCount": {
+          "type": "number"
+        },
+        "tokensUsed": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "category", "coverTheme", "status", "unlockedExport", "fontFamily", "citationStyle", "burstinessLevel", "metadata", "sections", "references", "wordCount", "tokensUsed", "createdAt", "updatedAt"]
+    },
+    "PricingPlan": {
+      "title": "PricingPlan",
+      "description": "Dynamic subscription pricing tier managed from the Admin Control Panel.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["free", "single_pass", "student_pro"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "priceUsd": {
+          "type": "number"
+        },
+        "billingCycle": {
+          "type": "string",
+          "enum": ["free", "one_time", "monthly"]
+        },
+        "monthlyQuota": {
+          "type": "number"
+        },
+        "features": {
+          "type": "array"
+        },
+        "isActive": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "subtitle", "priceUsd", "billingCycle", "monthlyQuota", "features", "isActive", "updatedAt"]
+    },
+    "PaymentOrder": {
+      "title": "PaymentOrder",
+      "description": "Checkout transaction unlocking single-document export or monthly Student Pro plan.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "planId": {
+          "type": "string",
+          "enum": ["single_pass", "student_pro"]
+        },
+        "amountUsd": {
+          "type": "number"
+        },
+        "gateway": {
+          "type": "string",
+          "enum": ["stripe", "paypal", "sslcommerz_bkash"]
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["completed", "refunded"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "userEmail", "planId", "amountUsd", "gateway", "documentId", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account records, plan entitlements, and token telemetry."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Admin role assignment documents."
+    },
+    "/documents/{docId}": {
+      "schema": { "$ref": "#/entities/AcademicDocument" },
+      "description": "User-owned academic assignment and lab report drafts."
+    },
+    "/pricing_plans/{planId}": {
+      "schema": { "$ref": "#/entities/PricingPlan" },
+      "description": "Publicly readable, admin-editable pricing plans."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/PaymentOrder" },
+      "description": "Subscription and single-pass payment transactions."
+    }
+  }
+}

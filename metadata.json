@@ -1,0 +1,6 @@
+{
+  "name": "AcademiCraft AI",
+  "description": "University-compliant assignment and lab report studio with theme-aware cover pages, multi-modal AI drafting, KaTeX math rendering, live A4 WYSIWYG editing, and multi-format export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,96 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-serif: "Source Serif 4", Georgia, Cambria, serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+}
+
+.font-academic-serif {
+  font-family: var(--font-serif);
+}
+
+.font-academic-sans {
+  font-family: var(--font-sans);
+}
+
+.font-academic-mono {
+  font-family: var(--font-mono);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Standard A4 Page Sheet in Live Preview */
+.a4-sheet {
+  width: 794px;
+  min-height: 1123px;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 12px 32px rgba(15, 23, 42, 0.06);
+  position: relative;
+  box-sizing: border-box;
+}
+
+/* A4 Print Export Rules (NFR-2: Zero text clipping or pagination breaks across headers) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-root {
+    display: block !important;
+    width: 210mm !important;
+  }
+
+  .a4-print-page {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 20mm 20mm 22mm 20mm;
+    margin: 0;
+    background: #ffffff;
+    box-sizing: border-box;
+    page-break-after: always;
+    break-after: page;
+    position: relative;
+    overflow: visible;
+  }
+
+  .a4-print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .a4-section-block {
+    break-inside: avoid-page;
+    page-break-inside: avoid;
+  }
+
+  .a4-section-heading {
+    break-after: avoid-page;
+    page-break-after: avoid;
+  }
+}

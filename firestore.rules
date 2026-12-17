@@ -1,0 +1,293 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        request.auth.token.email == 'jahid_hassan1010@uits.edu.bd'
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'planTier', 'creditsRemaining', 'tokensUsed', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'email', 'phoneNumber', 'photoUrl', 'planTier',
+          'creditsRemaining', 'tokensUsed', 'status', 'lastOrderId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && (!data.keys().hasAny(['email']) || (data.email is string && data.email.size() <= 200))
+        && (!data.keys().hasAny(['phoneNumber']) || (data.phoneNumber is string && data.phoneNumber.size() <= 32))
+        && (!data.keys().hasAny(['photoUrl']) || (data.photoUrl is string && data.photoUrl.size() <= 500))
+        && (!data.keys().hasAny(['lastOrderId']) || (data.lastOrderId is string && data.lastOrderId.size() <= 128))
+        && data.planTier in ['free', 'single_pass', 'student_pro']
+        && data.creditsRemaining is number && data.creditsRemaining >= 0 && data.creditsRemaining <= 10000
+        && data.tokensUsed is number && data.tokensUsed >= 0 && data.tokensUsed <= 100000000
+        && data.status in ['active', 'revoked']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidMetadataMap(meta) {
+      return meta is map
+        && meta.keys().hasOnly([
+          'institution', 'courseName', 'courseCode', 'title', 'experimentNo',
+          'instructorName', 'instructorDesignation', 'studentName', 'studentId',
+          'department', 'sectionBatch', 'submissionDate'
+        ])
+        && (!meta.keys().hasAny(['institution']) || (meta.institution is string && meta.institution.size() <= 160))
+        && (!meta.keys().hasAny(['courseName']) || (meta.courseName is string && meta.courseName.size() <= 160))
+        && (!meta.keys().hasAny(['courseCode']) || (meta.courseCode is string && meta.courseCode.size() <= 40))
+        && (!meta.keys().hasAny(['title']) || (meta.title is string && meta.title.size() <= 240))
+        && (!meta.keys().hasAny(['experimentNo']) || (meta.experimentNo is string && meta.experimentNo.size() <= 40))
+        && (!meta.keys().hasAny(['instructorName']) || (meta.instructorName is string && meta.instructorName.size() <= 120))
+        && (!meta.keys().hasAny(['instructorDesignation']) || (meta.instructorDesignation is string && meta.instructorDesignation.size() <= 120))
+        && (!meta.keys().hasAny(['studentName']) || (meta.studentName is string && meta.studentName.size() <= 120))
+        && (!meta.keys().hasAny(['studentId']) || (meta.studentId is string && meta.studentId.size() <= 60))
+        && (!meta.keys().hasAny(['department']) || (meta.department is string && meta.department.size() <= 120))
+        && (!meta.keys().hasAny(['sectionBatch']) || (meta.sectionBatch is string && meta.sectionBatch.size() <= 60))
+        && (!meta.keys().hasAny(['submissionDate']) || (meta.submissionDate is string && meta.submissionDate.size() <= 40));
+    }
+
+    function isValidAcademicDocument(data) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'category', 'coverTheme', 'status', 'unlockedExport',
+          'fontFamily', 'citationStyle', 'burstinessLevel', 'metadata',
+          'sections', 'references', 'wordCount', 'tokensUsed', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'category', 'coverTheme', 'status', 'unlockedExport',
+          'fontFamily', 'citationStyle', 'burstinessLevel', 'metadata',
+          'sections', 'references', 'wordCount', 'tokensUsed', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.category in ['assignment', 'lab_report']
+        && data.coverTheme in ['tech_cs', 'natural_sciences', 'business_corp', 'classic_academic']
+        && data.status in ['in_progress', 'completed']
+        && data.unlockedExport is bool
+        && data.fontFamily in ['serif', 'sans', 'mono']
+        && data.citationStyle in ['IEEE', 'APA', 'MLA']
+        && data.burstinessLevel is number && data.burstinessLevel >= 0 && data.burstinessLevel <= 100
+        && isValidMetadataMap(data.metadata)
+        && data.sections is list && data.sections.size() <= 20
+        && (data.sections.size() == 0 || data.sections[0] is map)
+        && data.references is list && data.references.size() <= 30
+        && (data.references.size() == 0 || (data.references[0] is string && data.references[0].size() <= 600))
+        && data.wordCount is number && data.wordCount >= 0 && data.wordCount <= 100000
+        && data.tokensUsed is number && data.tokensUsed >= 0 && data.tokensUsed <= 10000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPricingPlan(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'subtitle', 'priceUsd', 'billingCycle', 'monthlyQuota', 'features', 'isActive', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'subtitle', 'priceUsd', 'billingCycle', 'monthlyQuota', 'features', 'isActive', 'updatedAt'
+        ])
+        && data.id in ['free', 'single_pass', 'student_pro']
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 60
+        && data.subtitle is string && data.subtitle.size() <= 140
+        && data.priceUsd is number && data.priceUsd >= 0 && data.priceUsd <= 1000
+        && data.billingCycle in ['free', 'one_time', 'monthly']
+        && data.monthlyQuota is number && data.monthlyQuota >= 0 && data.monthlyQuota <= 10000
+        && data.features is list && data.features.size() <= 10
+        && (data.features.size() == 0 || (data.features[0] is string && data.features[0].size() <= 120))
+        && data.isActive is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPaymentOrder(data) {
+      return data.keys().hasAll([
+          'id', 'userId', 'userEmail', 'planId', 'amountUsd', 'gateway', 'documentId', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'userEmail', 'planId', 'amountUsd', 'gateway', 'documentId', 'status', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.userId)
+        && data.userEmail is string && data.userEmail.size() <= 200
+        && data.planId in ['single_pass', 'student_pro']
+        && data.amountUsd is number && data.amountUsd > 0 && data.amountUsd <= 1000
+        && data.gateway in ['stripe', 'paypal', 'sslcommerz_bkash']
+        && data.documentId is string && data.documentId.size() <= 128
+        && data.status in ['completed', 'refunded']
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().planTier == 'free'
+        && incoming().status == 'active'
+        && incoming().creditsRemaining == 1
+        && incoming().tokensUsed == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && existing().status == 'active'
+            && (
+              (incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phoneNumber', 'photoUrl', 'updatedAt'])) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['tokensUsed', 'updatedAt'])
+                && incoming().tokensUsed >= existing().tokensUsed) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['planTier', 'creditsRemaining', 'lastOrderId', 'updatedAt'])
+                && incoming().planTier in ['single_pass', 'student_pro']
+                && incoming().keys().hasAny(['lastOrderId'])
+                && isValidId(incoming().lastOrderId)
+                && existsAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId))
+                && getAfter(/databases/$(database)/documents/orders/$(incoming().lastOrderId)).data.userId == request.auth.uid)
+            )
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(userId)
+        && isAdmin()
+        && isValidAdminRole(incoming())
+        && incoming().uid == userId
+        && incoming().grantedAt == request.time;
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /documents/{docId} {
+      allow get: if isValidId(docId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isValidId(docId)
+        && isVerifiedUser()
+        && isValidAcademicDocument(incoming())
+        && incoming().id == docId
+        && incoming().ownerId == request.auth.uid
+        && (
+          incoming().unlockedExport == false ||
+          isAdmin() ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.planTier == 'student_pro'
+        )
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(docId)
+        && isVerifiedUser()
+        && isValidAcademicDocument(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().ownerId == request.auth.uid && (
+              (incoming().diff(existing()).affectedKeys().hasOnly([
+                'category', 'coverTheme', 'status', 'fontFamily', 'citationStyle',
+                'burstinessLevel', 'metadata', 'sections', 'references',
+                'wordCount', 'tokensUsed', 'updatedAt'
+              ])) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['unlockedExport', 'updatedAt'])
+                && incoming().unlockedExport == true
+                && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.planTier in ['single_pass', 'student_pro'])
+            )
+          )
+        );
+      allow delete: if isValidId(docId) && isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    match /pricing_plans/{planId} {
+      allow get: if planId in ['free', 'single_pass', 'student_pro'];
+      allow list: if true;
+      allow create: if planId in ['free', 'single_pass', 'student_pro']
+        && isAdmin()
+        && isValidPricingPlan(incoming())
+        && incoming().id == planId
+        && incoming().updatedAt == request.time;
+      allow update: if planId in ['free', 'single_pass', 'student_pro']
+        && isAdmin()
+        && isValidPricingPlan(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'subtitle', 'priceUsd', 'billingCycle', 'monthlyQuota', 'features', 'isActive', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(orderId)
+        && isVerifiedUser()
+        && isValidPaymentOrder(incoming())
+        && incoming().id == orderId
+        && incoming().userId == request.auth.uid
+        && incoming().status == 'completed'
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(orderId)
+        && isAdmin()
+        && isValidPaymentOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if false;
+    }
+  }
+}
